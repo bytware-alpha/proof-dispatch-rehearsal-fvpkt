@@ -1,0 +1,54 @@
+name: Release rehearsal
+on:
+  repository_dispatch:
+    types: [proof-rehearsal]
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - name: Resolve lightweight tag
+        id: snapshot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.client_payload.tag }}
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_ACTOR" = "github-actions[bot]"
+          test "$SENDER" = "$GITHUB_ACTOR"
+          test "$TAG" = proof-v0.0.1
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
+          test "$(jq -r .object.type <<< "$ref")" = commit
+          sha=$(jq -r .object.sha <<< "$ref")
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          test "$sha" != "$GITHUB_WORKFLOW_SHA"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          printf 'actor=%s ref=%s workflow=%s snapshot=%s\n' "$GITHUB_ACTOR" "$GITHUB_REF" "$GITHUB_WORKFLOW_SHA" "$sha"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ steps.snapshot.outputs.sha }}
+          persist-credentials: false
+      - name: Build from the checked out source
+        env:
+          SNAPSHOT: ${{ steps.snapshot.outputs.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SNAPSHOT"
+          test ! -e .github
+          WORKFLOW="$GITHUB_WORKFLOW_SHA" rustc proof.rs -o proof
+          ./proof --version | tee version.txt
+          grep -Fx "proof 0.0.1 $SNAPSHOT" version.txt
+          tar -czf proof.tar.gz proof
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: proof.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: proof-rehearsal
+          path: |
+            proof.tar.gz
+            version.txt

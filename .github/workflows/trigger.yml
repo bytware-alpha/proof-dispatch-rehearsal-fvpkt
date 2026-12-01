@@ -1,0 +1,17 @@
+name: Dispatch rehearsal
+on: workflow_dispatch
+permissions: {}
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Dispatch as the GitHub Actions App
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" --input - <<'JSON'
+          {"event_type":"proof-rehearsal","client_payload":{"tag":"proof-v0.0.1"}}
+          JSON
+          echo "Dispatch accepted for proof-v0.0.1"
