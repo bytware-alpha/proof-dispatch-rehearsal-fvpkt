@@ -1,4 +1,4 @@
-name: Release rehearsal
+name: Release rehearsal changed
 on:
   repository_dispatch:
     types: [proof-rehearsal]
@@ -52,3 +52,4 @@ jobs:
           path: |
             proof.tar.gz
             version.txt
+# Deliberate revision for signer digest verification.
